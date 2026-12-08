@@ -653,7 +653,6 @@ class _ClockScreenState extends State<ClockScreen> {
                       nameController,
                       'Preset name',
                       keyboardType: TextInputType.text,
-                      autofocus: true,
                       traversalOrder: 1,
                     ),
                     const SizedBox(height: 15),
@@ -1177,7 +1176,6 @@ class _ClockScreenState extends State<ClockScreen> {
             width: 300,
             child: TextFormField(
               initialValue: inputValue,
-              autofocus: true,
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
               style: const TextStyle(color: Colors.white),
