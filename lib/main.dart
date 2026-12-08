@@ -615,186 +615,263 @@ class _ClockScreenState extends State<ClockScreen> {
   // ====================================================
 
   Future<Preset?> _editPresetDialog({Preset? existing}) async {
-    final nameController = TextEditingController(text: existing?.name ?? '');
-    final workMin = TextEditingController(
-      text: ((existing?.work ?? 300) ~/ 60).toString(),
-    );
-    final workSec = TextEditingController(
-      text: ((existing?.work ?? 300) % 60).toString(),
-    );
-    final restMin = TextEditingController(
-      text: ((existing?.rest ?? 60) ~/ 60).toString(),
-    );
-    final restSec = TextEditingController(
-      text: ((existing?.rest ?? 60) % 60).toString(),
-    );
-    final roundsController = TextEditingController(
-      text: (existing?.rounds ?? 5).toString(),
-    );
+    String name = existing?.name ?? '';
+    String workMin = ((existing?.work ?? 300) ~/ 60).toString();
+    String workSec = ((existing?.work ?? 300) % 60).toString();
+    String restMin = ((existing?.rest ?? 60) ~/ 60).toString();
+    String restSec = ((existing?.rest ?? 60) % 60).toString();
+    String rounds = (existing?.rounds ?? 5).toString();
 
     final result = await showDialog<Preset>(
       context: context,
       builder: (dialogContext) {
-        return FocusTraversalGroup(
-          policy: OrderedTraversalPolicy(),
-          child: AlertDialog(
-            backgroundColor: const Color(0xFF172033),
-            title: Text(
-              existing == null ? 'NEW PRESET' : 'EDIT PRESET',
-              style: const TextStyle(color: Colors.white),
-            ),
-            content: SingleChildScrollView(
-              child: SizedBox(
-                width: 430,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _field(
-                      nameController,
-                      'Preset name',
-                      keyboardType: TextInputType.text,
-                      traversalOrder: 1,
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            Future<void> editValue({
+              required String label,
+              required String initialValue,
+              required TextInputType keyboardType,
+              required void Function(String) update,
+            }) async {
+              final controller = TextEditingController(text: initialValue);
+
+              final value = await showDialog<String>(
+                context: dialogContext,
+                builder: (editContext) => AlertDialog(
+                  backgroundColor: const Color(0xFF172033),
+                  title: Text(
+                    label,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  content: SizedBox(
+                    width: 300,
+                    child: TextField(
+                      controller: controller,
+                      autofocus: true,
+                      keyboardType: keyboardType,
+                      textInputAction: TextInputAction.done,
+                      style: const TextStyle(color: Colors.white),
+                      onSubmitted: (value) {
+                        Navigator.pop(editContext, value.trim());
+                      },
+                      decoration: const InputDecoration(
+                        labelText: 'Enter value',
+                        labelStyle: TextStyle(color: Colors.white70),
+                        enabledBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: Colors.white54),
+                        ),
+                        focusedBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: Colors.white),
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 15),
-                    _timeFields('WORK', workMin, workSec, firstOrder: 2),
-                    const SizedBox(height: 15),
-                    _timeFields('REST', restMin, restSec, firstOrder: 4),
-                    const SizedBox(height: 15),
-                    _field(
-                      roundsController,
-                      'Number of rounds',
-                      traversalOrder: 6,
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(editContext),
+                      child: const Text('CANCEL'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(editContext, controller.text.trim());
+                      },
+                      child: const Text('SAVE'),
                     ),
                   ],
                 ),
-              ),
-            ),
-            actions: [
-              FocusTraversalOrder(
-                order: const NumericFocusOrder(7),
-                child: TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('CANCEL'),
-                ),
-              ),
-              FocusTraversalOrder(
-                order: const NumericFocusOrder(8),
-                child: ElevatedButton(
+              );
+
+              controller.dispose();
+
+              if (value != null) {
+                setDialogState(() => update(value));
+              }
+            }
+
+            Widget fieldButton(
+              String label,
+              String value, {
+              bool autofocus = false,
+              required TextInputType keyboardType,
+              required void Function(String) update,
+            }) {
+              return SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  autofocus: autofocus,
                   onPressed: () {
-                    final name = nameController.text.trim();
-                    final wm = int.tryParse(workMin.text) ?? 0;
-                    final ws = int.tryParse(workSec.text) ?? 0;
-                    final rm = int.tryParse(restMin.text) ?? 0;
-                    final rs = int.tryParse(restSec.text) ?? 0;
-                    final rounds = int.tryParse(roundsController.text) ?? 1;
-
-                    if (name.isEmpty ||
-                        wm < 0 ||
-                        ws < 0 ||
-                        ws > 59 ||
-                        rm < 0 ||
-                        rs < 0 ||
-                        rs > 59 ||
-                        rounds < 1 ||
-                        rounds > 999 ||
-                        (wm * 60 + ws) < 1) {
-                      return;
-                    }
-
-                    Navigator.pop(
-                      dialogContext,
-                      Preset(
-                        id:
-                            existing?.id ??
-                            DateTime.now().microsecondsSinceEpoch.toString(),
-                        name: name,
-                        work: wm * 60 + ws,
-                        rest: rm * 60 + rs,
-                        rounds: rounds,
-                      ),
+                    editValue(
+                      label: label,
+                      initialValue: value,
+                      keyboardType: keyboardType,
+                      update: update,
                     );
                   },
-                  child: const Text('SAVE'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white54),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 16,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(label),
+                      const Spacer(),
+                      Text(
+                        value.isEmpty ? 'SELECT' : value,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
                 ),
+              );
+            }
+
+            return FocusTraversalGroup(
+              policy: ReadingOrderTraversalPolicy(),
+              child: AlertDialog(
+                backgroundColor: const Color(0xFF172033),
+                title: Text(
+                  existing == null ? 'NEW PRESET' : 'EDIT PRESET',
+                  style: const TextStyle(color: Colors.white),
+                ),
+                content: SingleChildScrollView(
+                  child: SizedBox(
+                    width: 430,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        fieldButton(
+                          'PRESET NAME',
+                          name,
+                          autofocus: true,
+                          keyboardType: TextInputType.text,
+                          update: (v) => name = v,
+                        ),
+                        const SizedBox(height: 15),
+                        const Text(
+                          'WORK',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: fieldButton(
+                                'Minutes',
+                                workMin,
+                                keyboardType: TextInputType.number,
+                                update: (v) => workMin = v,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: fieldButton(
+                                'Seconds',
+                                workSec,
+                                keyboardType: TextInputType.number,
+                                update: (v) => workSec = v,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 15),
+                        const Text(
+                          'REST',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: fieldButton(
+                                'Minutes',
+                                restMin,
+                                keyboardType: TextInputType.number,
+                                update: (v) => restMin = v,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: fieldButton(
+                                'Seconds',
+                                restSec,
+                                keyboardType: TextInputType.number,
+                                update: (v) => restSec = v,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 15),
+                        fieldButton(
+                          'NUMBER OF ROUNDS',
+                          rounds,
+                          keyboardType: TextInputType.number,
+                          update: (v) => rounds = v,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('CANCEL'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () {
+                      final cleanName = name.trim();
+                      final wm = int.tryParse(workMin) ?? 0;
+                      final ws = int.tryParse(workSec) ?? 0;
+                      final rm = int.tryParse(restMin) ?? 0;
+                      final rs = int.tryParse(restSec) ?? 0;
+                      final roundCount = int.tryParse(rounds) ?? 1;
+
+                      if (cleanName.isEmpty ||
+                          wm < 0 ||
+                          ws < 0 ||
+                          ws > 59 ||
+                          rm < 0 ||
+                          rs < 0 ||
+                          rs > 59 ||
+                          roundCount < 1 ||
+                          roundCount > 999 ||
+                          (wm * 60 + ws) < 1) {
+                        return;
+                      }
+
+                      Navigator.pop(
+                        dialogContext,
+                        Preset(
+                          id:
+                              existing?.id ??
+                              DateTime.now().microsecondsSinceEpoch.toString(),
+                          name: cleanName,
+                          work: wm * 60 + ws,
+                          rest: rm * 60 + rs,
+                          rounds: roundCount,
+                        ),
+                      );
+                    },
+                    child: const Text('SAVE'),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
 
-    nameController.dispose();
-    workMin.dispose();
-    workSec.dispose();
-    restMin.dispose();
-    restSec.dispose();
-    roundsController.dispose();
-
     return result;
   }
-
-  Widget _field(
-    TextEditingController controller,
-    String label, {
-    TextInputType keyboardType = TextInputType.number,
-    bool autofocus = false,
-    required double traversalOrder,
-  }) {
-    return FocusTraversalOrder(
-      order: NumericFocusOrder(traversalOrder),
-      child: TextField(
-        controller: controller,
-        autofocus: autofocus,
-        style: const TextStyle(color: Colors.white),
-        keyboardType: keyboardType,
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: const TextStyle(color: Colors.white70),
-          enabledBorder: const UnderlineInputBorder(
-            borderSide: BorderSide(color: Colors.white54),
-          ),
-          focusedBorder: const UnderlineInputBorder(
-            borderSide: BorderSide(color: Colors.white),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _timeFields(
-    String label,
-    TextEditingController minutes,
-    TextEditingController seconds, {
-    required double firstOrder,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: _field(minutes, 'Minutes', traversalOrder: firstOrder),
-            ),
-            const SizedBox(width: 20),
-            Expanded(
-              child: _field(seconds, 'Seconds', traversalOrder: firstOrder + 1),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  // ====================================================
-  // 08 - PRESET MANAGER
-  // ====================================================
 
   Future<void> _managePresets() async {
     final workingList = presets
