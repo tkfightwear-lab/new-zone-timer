@@ -1304,27 +1304,61 @@ class _ClockScreenState extends State<ClockScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      // TITANIUM PHASE HUD
                       SizedBox(
-                        height: h * 0.095,
+                        width: h * 1.35,
+                        height: h * 0.15,
                         child: Center(
                           child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 850),
+                            duration: const Duration(milliseconds: 650),
+                            switchInCurve: Curves.easeOutBack,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (child, animation) {
+                              return FadeTransition(
+                                opacity: animation,
+                                child: ScaleTransition(
+                                  scale: Tween<double>(
+                                    begin: 0.72,
+                                    end: 1.0,
+                                  ).animate(animation),
+                                  child: child,
+                                ),
+                              );
+                            },
                             child: isIdle && !hasChosenPreset
                                 ? const SizedBox(key: ValueKey('empty-title'))
-                                : Text(
-                                    phaseLabel,
+                                : FittedBox(
                                     key: ValueKey(phaseLabel),
-                                    style: TextStyle(
-                                      color: phaseColor,
-                                      fontSize: h * 0.050,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 4,
-                                      shadows: [
-                                        Shadow(
-                                          color: phaseColor.withOpacity(0.7),
-                                          blurRadius: 18,
-                                        ),
-                                      ],
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      phaseLabel,
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontFamily: 'sans-serif-condensed',
+                                        color: phaseColor,
+                                        fontSize: h * 0.105,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 5,
+                                        shadows: [
+                                          Shadow(
+                                            color: phaseColor,
+                                            blurRadius: 12,
+                                          ),
+                                          Shadow(
+                                            color: phaseColor.withOpacity(0.95),
+                                            blurRadius: 30,
+                                          ),
+                                          Shadow(
+                                            color: phaseColor.withOpacity(0.75),
+                                            blurRadius: 55,
+                                          ),
+                                          Shadow(
+                                            color: Colors.black,
+                                            offset: Offset(0, 5),
+                                            blurRadius: 8,
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                           ),
