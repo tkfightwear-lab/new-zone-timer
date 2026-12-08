@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -23,9 +22,7 @@ void main() async {
     DeviceOrientation.landscapeRight,
   ]);
 
-  await SystemChrome.setEnabledSystemUIMode(
-    SystemUiMode.immersiveSticky,
-  );
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 
   runApp(const NewZoneApp());
 }
@@ -162,12 +159,12 @@ class Preset {
   });
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'name': name,
-        'work': work,
-        'rest': rest,
-        'rounds': rounds,
-      };
+    'id': id,
+    'name': name,
+    'work': work,
+    'rest': rest,
+    'rounds': rounds,
+  };
 
   factory Preset.fromMap(Map<String, dynamic> map) {
     return Preset(
@@ -201,6 +198,7 @@ class _ClockScreenState extends State<ClockScreen> {
   AudioPool? _countdownPool;
 
   bool _audioReady = false;
+  Future<void>? _audioInitFuture;
 
   List<Preset> presets = [];
   String? selectedId;
@@ -237,6 +235,7 @@ class _ClockScreenState extends State<ClockScreen> {
         source: AssetSource('countdown_beep.wav'),
         maxPlayers: 2,
         minPlayers: 1,
+        playerMode: PlayerMode.lowLatency,
       );
 
       _audioReady = true;
@@ -251,9 +250,17 @@ class _ClockScreenState extends State<ClockScreen> {
     unawaited(_startPool!.start(volume: 1.0));
   }
 
-  void _playCountdownBeep() {
-    if (!_audioReady || _countdownPool == null) return;
-    unawaited(_countdownPool!.start(volume: 1.0));
+  Future<void> _playCountdownBeep() async {
+    final pool = _countdownPool;
+    if (!_audioReady || pool == null) return;
+  
+    try {
+      final stop = await pool.start(volume: 1.0);
+      await Future.delayed(const Duration(milliseconds: 250));
+      await stop();
+    } catch (e) {
+      debugPrint('Countdown beep error: $e');
+    }
   }
 
   void _playFinishBell() {
@@ -274,7 +281,7 @@ class _ClockScreenState extends State<ClockScreen> {
   void initState() {
     super.initState();
 
-    _initializeAudio();
+    _audioInitFuture = _initializeAudio();
     _loadPresets();
 
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -283,9 +290,7 @@ class _ClockScreenState extends State<ClockScreen> {
       setState(() {
         now = DateTime.now();
 
-        if (phase != 'idle' &&
-            phase != 'paused' &&
-            phase != 'finished') {
+        if (phase != 'idle' && phase != 'paused' && phase != 'finished') {
           _tick();
         }
       });
@@ -333,9 +338,7 @@ class _ClockScreenState extends State<ClockScreen> {
       if (saved != null && saved.isNotEmpty) {
         final List data = jsonDecode(saved);
         presets = data
-            .map((item) => Preset.fromMap(
-                  Map<String, dynamic>.from(item),
-                ))
+            .map((item) => Preset.fromMap(Map<String, dynamic>.from(item)))
             .toList();
       } else {
         presets = _defaultPresets();
@@ -387,7 +390,12 @@ class _ClockScreenState extends State<ClockScreen> {
   // 05 - TIMER ENGINE
   // ====================================================
 
-  void _start() {
+  Future<void> _start() async {
+    await (_audioInitFuture ??= _initializeAudio());
+    if (!_audioReady || _countdownPool == null) {
+      _showMessage('Erreur audio : réessaie de démarrer.');
+      return;
+    }
     final preset = selectedPreset;
 
     if (preset == null || !hasChosenPreset) {
@@ -440,10 +448,8 @@ class _ClockScreenState extends State<ClockScreen> {
       // COUNTDOWN 3 - 2 - 1 IN EVERY PHASE
       if (secondsLeft >= 1 &&
           secondsLeft <= 3 &&
-          (phase == 'preparation' ||
-              phase == 'work' ||
-              phase == 'rest')) {
-        _playCountdownBeep();
+          (phase == 'preparation' || phase == 'work' || phase == 'rest')) {
+        unawaited(_playCountdownBeep());
       }
 
       // IMMEDIATE PHASE TRANSITION AT ZERO
@@ -496,9 +502,7 @@ class _ClockScreenState extends State<ClockScreen> {
   }
 
   void _pause() {
-    if (phase == 'idle' ||
-        phase == 'finished' ||
-        phase == 'paused') return;
+    if (phase == 'idle' || phase == 'finished' || phase == 'paused') return;
 
     setState(() {
       previousPhase = phase;
@@ -598,15 +602,12 @@ class _ClockScreenState extends State<ClockScreen> {
   double get timerProgress {
     if (phaseDuration <= 0) return 1.0;
 
-    return (secondsLeft / phaseDuration)
-        .clamp(0.0, 1.0)
-        .toDouble();
+    return (secondsLeft / phaseDuration).clamp(0.0, 1.0).toDouble();
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   // ====================================================
@@ -614,8 +615,7 @@ class _ClockScreenState extends State<ClockScreen> {
   // ====================================================
 
   Future<Preset?> _editPresetDialog({Preset? existing}) async {
-    final nameController =
-        TextEditingController(text: existing?.name ?? '');
+    final nameController = TextEditingController(text: existing?.name ?? '');
 
     final workMin = TextEditingController(
       text: ((existing?.work ?? 300) ~/ 60).toString(),
@@ -629,8 +629,9 @@ class _ClockScreenState extends State<ClockScreen> {
     final restSec = TextEditingController(
       text: ((existing?.rest ?? 60) % 60).toString(),
     );
-    final roundsController =
-        TextEditingController(text: (existing?.rounds ?? 5).toString());
+    final roundsController = TextEditingController(
+      text: (existing?.rounds ?? 5).toString(),
+    );
 
     final result = await showDialog<Preset>(
       context: context,
@@ -671,8 +672,7 @@ class _ClockScreenState extends State<ClockScreen> {
                 final ws = int.tryParse(workSec.text) ?? 0;
                 final rm = int.tryParse(restMin.text) ?? 0;
                 final rs = int.tryParse(restSec.text) ?? 0;
-                final rounds =
-                    int.tryParse(roundsController.text) ?? 1;
+                final rounds = int.tryParse(roundsController.text) ?? 1;
 
                 if (name.isEmpty ||
                     wm < 0 ||
@@ -690,7 +690,8 @@ class _ClockScreenState extends State<ClockScreen> {
                 Navigator.pop(
                   dialogContext,
                   Preset(
-                    id: existing?.id ??
+                    id:
+                        existing?.id ??
                         DateTime.now().microsecondsSinceEpoch.toString(),
                     name: name,
                     work: wm * 60 + ws,
@@ -766,13 +767,15 @@ class _ClockScreenState extends State<ClockScreen> {
 
   Future<void> _managePresets() async {
     final workingList = presets
-        .map((p) => Preset(
-              id: p.id,
-              name: p.name,
-              work: p.work,
-              rest: p.rest,
-              rounds: p.rounds,
-            ))
+        .map(
+          (p) => Preset(
+            id: p.id,
+            name: p.name,
+            work: p.work,
+            rest: p.rest,
+            rounds: p.rounds,
+          ),
+        )
         .toList();
 
     await showDialog(
@@ -805,6 +808,28 @@ class _ClockScreenState extends State<ClockScreen> {
                                 final p = workingList[index];
 
                                 return ListTile(
+                                  autofocus: index == 0,
+                                  selected:
+                                      p.id ==
+                                      (selectedId ?? workingList.first.id),
+                                  selectedColor: Colors.white,
+                                  selectedTileColor: const Color(0xFF087FC7),
+                                  focusColor: const Color(0xFF35BFFF)
+                                      .withOpacity(0.35),
+                                  hoverColor: const Color(0xFF35BFFF)
+                                      .withOpacity(0.20),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    side: BorderSide(
+                                      color:
+                                          p.id ==
+                                              (selectedId ??
+                                                  workingList.first.id)
+                                          ? const Color(0xFF35E8FF)
+                                          : Colors.transparent,
+                                      width: 2,
+                                    ),
+                                  ),
                                   title: Text(
                                     p.name,
                                     style: const TextStyle(
@@ -834,6 +859,7 @@ class _ClockScreenState extends State<ClockScreen> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       IconButton(
+                                        autofocus: false,
                                         icon: const Icon(
                                           Icons.edit,
                                           color: Colors.white,
@@ -841,8 +867,8 @@ class _ClockScreenState extends State<ClockScreen> {
                                         onPressed: () async {
                                           final edited =
                                               await _editPresetDialog(
-                                            existing: p,
-                                          );
+                                                existing: p,
+                                              );
 
                                           if (edited != null) {
                                             refreshDialog(() {
@@ -852,6 +878,7 @@ class _ClockScreenState extends State<ClockScreen> {
                                         },
                                       ),
                                       IconButton(
+                                        autofocus: false,
                                         icon: const Icon(
                                           Icons.delete,
                                           color: Colors.red,
@@ -992,28 +1019,17 @@ class _ClockScreenState extends State<ClockScreen> {
         onPressed: action,
         style: ButtonStyle(
           backgroundColor: WidgetStatePropertyAll<Color>(color),
-          foregroundColor:
-              const WidgetStatePropertyAll<Color>(Colors.white),
+          foregroundColor: const WidgetStatePropertyAll<Color>(Colors.white),
           elevation: WidgetStateProperty.resolveWith<double>((states) {
             return states.contains(WidgetState.focused) ? 18 : 8;
           }),
-          shadowColor:
-              WidgetStatePropertyAll<Color>(color.withOpacity(0.65)),
-          shape: const WidgetStatePropertyAll<OutlinedBorder>(
-            CircleBorder(),
-          ),
-          padding: const WidgetStatePropertyAll<EdgeInsets>(
-            EdgeInsets.all(16),
-          ),
-          minimumSize: const WidgetStatePropertyAll<Size>(
-            Size(58, 58),
-          ),
+          shadowColor: WidgetStatePropertyAll<Color>(color.withOpacity(0.65)),
+          shape: const WidgetStatePropertyAll<OutlinedBorder>(CircleBorder()),
+          padding: const WidgetStatePropertyAll<EdgeInsets>(EdgeInsets.all(16)),
+          minimumSize: const WidgetStatePropertyAll<Size>(Size(58, 58)),
           side: WidgetStateProperty.resolveWith<BorderSide?>((states) {
             if (states.contains(WidgetState.focused)) {
-              return const BorderSide(
-                color: Color(0xFF35E8FF),
-                width: 3,
-              );
+              return const BorderSide(color: Color(0xFF35E8FF), width: 3);
             }
             return BorderSide.none;
           }),
@@ -1070,8 +1086,8 @@ class _ClockScreenState extends State<ClockScreen> {
 
                 // LOGO
                 Positioned(
-                  top: h * 0.025,
-                  left: w * 0.025,
+                  top: h * 0.010,
+                  left: w * 0.010,
                   child: Image.asset(
                     'assets/Logo.png',
                     width: h * 0.45,
@@ -1113,20 +1129,18 @@ class _ClockScreenState extends State<ClockScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       SizedBox(
-                        height: h * 0.075,
+                        height: h * 0.095,
                         child: Center(
                           child: AnimatedSwitcher(
                             duration: const Duration(milliseconds: 850),
                             child: isIdle && !hasChosenPreset
-                                ? const SizedBox(
-                                    key: ValueKey('empty-title'),
-                                  )
+                                ? const SizedBox(key: ValueKey('empty-title'))
                                 : Text(
                                     phaseLabel,
                                     key: ValueKey(phaseLabel),
                                     style: TextStyle(
                                       color: phaseColor,
-                                      fontSize: h * 0.045,
+                                      fontSize: h * 0.050,
                                       fontWeight: FontWeight.w900,
                                       letterSpacing: 4,
                                       shadows: [
@@ -1152,7 +1166,8 @@ class _ClockScreenState extends State<ClockScreen> {
                             _ModernSquareTimer(
                               progress: timerProgress,
                               color: phaseColor,
-                              active: phase != 'idle' &&
+                              active:
+                                  phase != 'idle' &&
                                   phase != 'paused' &&
                                   phase != 'finished',
                             ),
@@ -1162,25 +1177,24 @@ class _ClockScreenState extends State<ClockScreen> {
                               switchInCurve: Curves.easeOutCubic,
                               switchOutCurve: Curves.easeInCubic,
                               transitionBuilder: (child, animation) {
-                                final scale = Tween<double>(
-                                  begin: 0.55,
-                                  end: 1.0,
-                                ).animate(
-                                  CurvedAnimation(
-                                    parent: animation,
-                                    curve: Curves.easeOutBack,
-                                  ),
-                                );
+                                final scale =
+                                    Tween<double>(
+                                      begin: 0.55,
+                                      end: 1.0,
+                                    ).animate(
+                                      CurvedAnimation(
+                                        parent: animation,
+                                        curve: Curves.easeOutBack,
+                                      ),
+                                    );
 
-                                final blur = Tween<double>(
-                                  begin: 15,
-                                  end: 0,
-                                ).animate(
-                                  CurvedAnimation(
-                                    parent: animation,
-                                    curve: Curves.easeOutCubic,
-                                  ),
-                                );
+                                final blur = Tween<double>(begin: 15, end: 0)
+                                    .animate(
+                                      CurvedAnimation(
+                                        parent: animation,
+                                        curve: Curves.easeOutCubic,
+                                      ),
+                                    );
 
                                 return FadeTransition(
                                   opacity: animation,
@@ -1223,7 +1237,9 @@ class _ClockScreenState extends State<ClockScreen> {
                                             letterSpacing: 2,
                                             shadows: [
                                               Shadow(
-                                                color: phaseColor.withOpacity(0.75),
+                                                color: phaseColor.withOpacity(
+                                                  0.75,
+                                                ),
                                                 blurRadius: 30,
                                               ),
                                             ],
@@ -1330,8 +1346,7 @@ class _AnimatedIdlePhrases extends StatefulWidget {
   const _AnimatedIdlePhrases({super.key});
 
   @override
-  State<_AnimatedIdlePhrases> createState() =>
-      _AnimatedIdlePhrasesState();
+  State<_AnimatedIdlePhrases> createState() => _AnimatedIdlePhrasesState();
 }
 
 class _AnimatedIdlePhrasesState extends State<_AnimatedIdlePhrases>
@@ -1371,17 +1386,14 @@ class _AnimatedIdlePhrasesState extends State<_AnimatedIdlePhrases>
       duration: const Duration(milliseconds: 650),
     )..repeat();
 
-    phraseTimer = Timer.periodic(
-      const Duration(milliseconds: 2400),
-      (_) {
-        if (!mounted) return;
+    phraseTimer = Timer.periodic(const Duration(milliseconds: 2400), (_) {
+      if (!mounted) return;
 
-        setState(() {
-          currentIndex = (currentIndex + 1) % phrases.length;
-          glitchSeed++;
-        });
-      },
-    );
+      setState(() {
+        currentIndex = (currentIndex + 1) % phrases.length;
+        glitchSeed++;
+      });
+    });
   }
 
   @override
@@ -1409,9 +1421,7 @@ class _AnimatedIdlePhrasesState extends State<_AnimatedIdlePhrases>
                 builder: (context, child) {
                   return CustomPaint(
                     size: Size.infinite,
-                    painter: _BurstPainter(
-                      progress: burstController.value,
-                    ),
+                    painter: _BurstPainter(progress: burstController.value),
                   );
                 },
               ),
@@ -1421,9 +1431,7 @@ class _AnimatedIdlePhrasesState extends State<_AnimatedIdlePhrases>
                 builder: (context, child) {
                   return CustomPaint(
                     size: Size.infinite,
-                    painter: _ScanLinePainter(
-                      progress: glitchController.value,
-                    ),
+                    painter: _ScanLinePainter(progress: glitchController.value),
                   );
                 },
               ),
@@ -1502,10 +1510,7 @@ class _GlitchPhrase extends StatelessWidget {
 
         final textStyle = TextStyle(
           fontFamily: 'monospace',
-          fontFamilyFallback: const [
-            'sans-serif-condensed',
-            'Roboto',
-          ],
+          fontFamilyFallback: const ['sans-serif-condensed', 'Roboto'],
           fontSize: fontSize,
           fontWeight: FontWeight.w900,
           letterSpacing: 3.5,
@@ -1523,14 +1528,10 @@ class _GlitchPhrase extends StatelessWidget {
                   phrase,
                   textAlign: TextAlign.center,
                   style: textStyle.copyWith(
-                    color: const Color(0xFFFF245C).withOpacity(
-                      glitchActive ? 0.9 : 0.42,
-                    ),
+                    color: const Color(0xFFFF245C)
+                        .withOpacity(glitchActive ? 0.9 : 0.42),
                     shadows: const [
-                      Shadow(
-                        color: Color(0xFFFF1744),
-                        blurRadius: 18,
-                      ),
+                      Shadow(color: Color(0xFFFF1744), blurRadius: 18),
                     ],
                   ),
                 ),
@@ -1542,14 +1543,10 @@ class _GlitchPhrase extends StatelessWidget {
                   phrase,
                   textAlign: TextAlign.center,
                   style: textStyle.copyWith(
-                    color: const Color(0xFF00E5FF).withOpacity(
-                      glitchActive ? 0.9 : 0.42,
-                    ),
+                    color: const Color(0xFF00E5FF)
+                        .withOpacity(glitchActive ? 0.9 : 0.42),
                     shadows: const [
-                      Shadow(
-                        color: Color(0xFF00E5FF),
-                        blurRadius: 18,
-                      ),
+                      Shadow(color: Color(0xFF00E5FF), blurRadius: 18),
                     ],
                   ),
                 ),
@@ -1603,10 +1600,7 @@ class _BurstPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(
-      size.width / 2,
-      size.height / 2,
-    );
+    final center = Offset(size.width / 2, size.height / 2);
 
     final maxRadius = size.height * 0.48;
     final expansion = Curves.easeOutCubic.transform(progress);
@@ -1617,8 +1611,7 @@ class _BurstPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
 
     for (int i = 0; i < 32; i++) {
-      final angle = (math.pi * 2 * i / 32) +
-          (progress * 0.18);
+      final angle = (math.pi * 2 * i / 32) + (progress * 0.18);
 
       final innerRadius = maxRadius * 0.12;
       final outerRadius = maxRadius * (0.25 + expansion * 0.72);
@@ -1637,10 +1630,7 @@ class _BurstPainter extends CustomPainter {
       paint
         ..color = const Color(0xFF35BFFF).withOpacity(fade * 0.42)
         ..strokeWidth = i % 3 == 0 ? 2.2 : 1.1
-        ..maskFilter = const MaskFilter.blur(
-          BlurStyle.normal,
-          3,
-        );
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
 
       canvas.drawLine(start, end, paint);
     }
@@ -1654,12 +1644,7 @@ class _BurstPainter extends CustomPainter {
           const Color(0xFF35BFFF).withOpacity(fade * 0.12),
           Colors.transparent,
         ],
-      ).createShader(
-        Rect.fromCircle(
-          center: center,
-          radius: flashRadius,
-        ),
-      );
+      ).createShader(Rect.fromCircle(center: center, radius: flashRadius));
 
     canvas.drawCircle(center, flashRadius, flashPaint);
   }
@@ -1706,14 +1691,9 @@ class _ScanLinePainter extends CustomPainter {
           const Color(0xFF35DFFF).withOpacity(0.25),
           Colors.transparent,
         ],
-      ).createShader(
-        Rect.fromLTWH(0, scanY - 4, size.width, 8),
-      );
+      ).createShader(Rect.fromLTWH(0, scanY - 4, size.width, 8));
 
-    canvas.drawRect(
-      Rect.fromLTWH(0, scanY - 4, size.width, 8),
-      scanPaint,
-    );
+    canvas.drawRect(Rect.fromLTWH(0, scanY - 4, size.width, 8), scanPaint);
   }
 
   @override
@@ -1738,8 +1718,7 @@ class _ModernSquareTimer extends StatefulWidget {
   });
 
   @override
-  State<_ModernSquareTimer> createState() =>
-      _ModernSquareTimerState();
+  State<_ModernSquareTimer> createState() => _ModernSquareTimerState();
 }
 
 class _ModernSquareTimerState extends State<_ModernSquareTimer>
@@ -1837,12 +1816,7 @@ class _ModernPanelPainter extends CustomPainter {
         ? 0.78 + 0.22 * math.sin(animation * math.pi * 2)
         : 0.65;
 
-    final rect = Rect.fromLTWH(
-      10,
-      10,
-      size.width - 20,
-      size.height - 20,
-    );
+    final rect = Rect.fromLTWH(10, 10, size.width - 20, size.height - 20);
 
     final outerPath = _createPanelPath(rect);
 
@@ -1851,10 +1825,7 @@ class _ModernPanelPainter extends CustomPainter {
       ..color = color.withOpacity(0.13 * pulse)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 28
-      ..maskFilter = const MaskFilter.blur(
-        BlurStyle.normal,
-        18,
-      );
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18);
 
     canvas.drawPath(outerPath, shadowPaint);
 
@@ -1863,11 +1834,7 @@ class _ModernPanelPainter extends CustomPainter {
       ..shader = const LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [
-          Color(0xFF17243A),
-          Color(0xFF090F1C),
-          Color(0xFF111D30),
-        ],
+        colors: [Color(0xFF17243A), Color(0xFF090F1C), Color(0xFF111D30)],
       ).createShader(rect)
       ..style = PaintingStyle.fill;
 
@@ -1886,10 +1853,7 @@ class _ModernPanelPainter extends CustomPainter {
     // INNER LIGHT
     final innerGlow = Paint()
       ..color = color.withOpacity(0.045 * pulse)
-      ..maskFilter = const MaskFilter.blur(
-        BlurStyle.normal,
-        30,
-      );
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 30);
 
     canvas.drawPath(innerPath, innerGlow);
 
@@ -1917,10 +1881,7 @@ class _ModernPanelPainter extends CustomPainter {
 
     if (metrics.isNotEmpty && value > 0) {
       final metric = metrics.first;
-      final progressPath = metric.extractPath(
-        0,
-        metric.length * value,
-      );
+      final progressPath = metric.extractPath(0, metric.length * value);
 
       final glowPaint = Paint()
         ..color = color.withOpacity(0.55 * pulse)
@@ -1928,10 +1889,7 @@ class _ModernPanelPainter extends CustomPainter {
         ..strokeWidth = 19
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
-        ..maskFilter = const MaskFilter.blur(
-          BlurStyle.normal,
-          11,
-        );
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 11);
 
       canvas.drawPath(progressPath, glowPaint);
 
@@ -1953,29 +1911,16 @@ class _ModernPanelPainter extends CustomPainter {
       canvas.drawPath(progressPath, progressPaint);
 
       // MOVING LIGHT
-      final tangent = metric.getTangentForOffset(
-        metric.length * value,
-      );
+      final tangent = metric.getTangentForOffset(metric.length * value);
 
       if (tangent != null) {
         final endpointGlow = Paint()
           ..color = color.withOpacity(0.65)
-          ..maskFilter = const MaskFilter.blur(
-            BlurStyle.normal,
-            13,
-          );
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 13);
 
-        canvas.drawCircle(
-          tangent.position,
-          10,
-          endpointGlow,
-        );
+        canvas.drawCircle(tangent.position, 10, endpointGlow);
 
-        canvas.drawCircle(
-          tangent.position,
-          4,
-          Paint()..color = Colors.white,
-        );
+        canvas.drawCircle(tangent.position, 4, Paint()..color = Colors.white);
       }
     }
 
