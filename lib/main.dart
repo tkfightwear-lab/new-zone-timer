@@ -576,7 +576,7 @@ class _ClockScreenState extends State<ClockScreen> {
       case 'paused':
         return 'PAUSED';
       case 'finished':
-        return 'SESSION COMPLETE';
+        return '';
       default:
         return selectedPreset?.name ?? '';
     }
@@ -616,7 +616,6 @@ class _ClockScreenState extends State<ClockScreen> {
 
   Future<Preset?> _editPresetDialog({Preset? existing}) async {
     final nameController = TextEditingController(text: existing?.name ?? '');
-
     final workMin = TextEditingController(
       text: ((existing?.work ?? 300) ~/ 60).toString(),
     );
@@ -636,73 +635,91 @@ class _ClockScreenState extends State<ClockScreen> {
     final result = await showDialog<Preset>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: const Color(0xFF172033),
-          title: Text(
-            existing == null ? 'NEW PRESET' : 'EDIT PRESET',
-            style: const TextStyle(color: Colors.white),
-          ),
-          content: SingleChildScrollView(
-            child: SizedBox(
-              width: 430,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _field(nameController, 'Preset name'),
-                  const SizedBox(height: 15),
-                  _timeFields('WORK', workMin, workSec),
-                  const SizedBox(height: 15),
-                  _timeFields('REST', restMin, restSec),
-                  const SizedBox(height: 15),
-                  _field(roundsController, 'Number of rounds'),
-                ],
+        return FocusTraversalGroup(
+          policy: OrderedTraversalPolicy(),
+          child: AlertDialog(
+            backgroundColor: const Color(0xFF172033),
+            title: Text(
+              existing == null ? 'NEW PRESET' : 'EDIT PRESET',
+              style: const TextStyle(color: Colors.white),
+            ),
+            content: SingleChildScrollView(
+              child: SizedBox(
+                width: 430,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _field(
+                      nameController,
+                      'Preset name',
+                      keyboardType: TextInputType.text,
+                      autofocus: true,
+                      traversalOrder: 1,
+                    ),
+                    const SizedBox(height: 15),
+                    _timeFields('WORK', workMin, workSec, firstOrder: 2),
+                    const SizedBox(height: 15),
+                    _timeFields('REST', restMin, restSec, firstOrder: 4),
+                    const SizedBox(height: 15),
+                    _field(
+                      roundsController,
+                      'Number of rounds',
+                      traversalOrder: 6,
+                    ),
+                  ],
+                ),
               ),
             ),
+            actions: [
+              FocusTraversalOrder(
+                order: const NumericFocusOrder(7),
+                child: TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('CANCEL'),
+                ),
+              ),
+              FocusTraversalOrder(
+                order: const NumericFocusOrder(8),
+                child: ElevatedButton(
+                  onPressed: () {
+                    final name = nameController.text.trim();
+                    final wm = int.tryParse(workMin.text) ?? 0;
+                    final ws = int.tryParse(workSec.text) ?? 0;
+                    final rm = int.tryParse(restMin.text) ?? 0;
+                    final rs = int.tryParse(restSec.text) ?? 0;
+                    final rounds = int.tryParse(roundsController.text) ?? 1;
+
+                    if (name.isEmpty ||
+                        wm < 0 ||
+                        ws < 0 ||
+                        ws > 59 ||
+                        rm < 0 ||
+                        rs < 0 ||
+                        rs > 59 ||
+                        rounds < 1 ||
+                        rounds > 999 ||
+                        (wm * 60 + ws) < 1) {
+                      return;
+                    }
+
+                    Navigator.pop(
+                      dialogContext,
+                      Preset(
+                        id:
+                            existing?.id ??
+                            DateTime.now().microsecondsSinceEpoch.toString(),
+                        name: name,
+                        work: wm * 60 + ws,
+                        rest: rm * 60 + rs,
+                        rounds: rounds,
+                      ),
+                    );
+                  },
+                  child: const Text('SAVE'),
+                ),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('CANCEL'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final name = nameController.text.trim();
-
-                final wm = int.tryParse(workMin.text) ?? 0;
-                final ws = int.tryParse(workSec.text) ?? 0;
-                final rm = int.tryParse(restMin.text) ?? 0;
-                final rs = int.tryParse(restSec.text) ?? 0;
-                final rounds = int.tryParse(roundsController.text) ?? 1;
-
-                if (name.isEmpty ||
-                    wm < 0 ||
-                    ws < 0 ||
-                    ws > 59 ||
-                    rm < 0 ||
-                    rs < 0 ||
-                    rs > 59 ||
-                    rounds < 1 ||
-                    rounds > 999 ||
-                    (wm * 60 + ws) < 1) {
-                  return;
-                }
-
-                Navigator.pop(
-                  dialogContext,
-                  Preset(
-                    id:
-                        existing?.id ??
-                        DateTime.now().microsecondsSinceEpoch.toString(),
-                    name: name,
-                    work: wm * 60 + ws,
-                    rest: rm * 60 + rs,
-                    rounds: rounds,
-                  ),
-                );
-              },
-              child: const Text('SAVE'),
-            ),
-          ],
         );
       },
     );
@@ -717,19 +734,29 @@ class _ClockScreenState extends State<ClockScreen> {
     return result;
   }
 
-  Widget _field(TextEditingController controller, String label) {
-    return TextField(
-      controller: controller,
-      style: const TextStyle(color: Colors.white),
-      keyboardType: TextInputType.number,
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(color: Colors.white70),
-        enabledBorder: const UnderlineInputBorder(
-          borderSide: BorderSide(color: Colors.white54),
-        ),
-        focusedBorder: const UnderlineInputBorder(
-          borderSide: BorderSide(color: Colors.white),
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    TextInputType keyboardType = TextInputType.number,
+    bool autofocus = false,
+    required double traversalOrder,
+  }) {
+    return FocusTraversalOrder(
+      order: NumericFocusOrder(traversalOrder),
+      child: TextField(
+        controller: controller,
+        autofocus: autofocus,
+        style: const TextStyle(color: Colors.white),
+        keyboardType: keyboardType,
+        decoration: InputDecoration(
+          labelText: label,
+          labelStyle: const TextStyle(color: Colors.white70),
+          enabledBorder: const UnderlineInputBorder(
+            borderSide: BorderSide(color: Colors.white54),
+          ),
+          focusedBorder: const UnderlineInputBorder(
+            borderSide: BorderSide(color: Colors.white),
+          ),
         ),
       ),
     );
@@ -738,8 +765,9 @@ class _ClockScreenState extends State<ClockScreen> {
   Widget _timeFields(
     String label,
     TextEditingController minutes,
-    TextEditingController seconds,
-  ) {
+    TextEditingController seconds, {
+    required double firstOrder,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -752,9 +780,13 @@ class _ClockScreenState extends State<ClockScreen> {
         ),
         Row(
           children: [
-            Expanded(child: _field(minutes, 'Minutes')),
+            Expanded(
+              child: _field(minutes, 'Minutes', traversalOrder: firstOrder),
+            ),
             const SizedBox(width: 20),
-            Expanded(child: _field(seconds, 'Seconds')),
+            Expanded(
+              child: _field(seconds, 'Seconds', traversalOrder: firstOrder + 1),
+            ),
           ],
         ),
       ],
@@ -1133,52 +1165,54 @@ class _ClockScreenState extends State<ClockScreen> {
 
     final result = await showDialog<int>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF172033),
-        title: const Text(
-          'TIMER SETTINGS',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: SizedBox(
-          width: 300,
-          child: TextFormField(
-            initialValue: inputValue,
-            keyboardType: TextInputType.number,
-            style: const TextStyle(color: Colors.white),
-            onChanged: (value) => inputValue = value,
-            decoration: const InputDecoration(
-              labelText: 'Preparation seconds',
-              labelStyle: TextStyle(color: Colors.white70),
+      builder: (dialogContext) => FocusTraversalGroup(
+        policy: ReadingOrderTraversalPolicy(),
+        child: AlertDialog(
+          backgroundColor: const Color(0xFF172033),
+          title: const Text(
+            'TIMER SETTINGS',
+            style: TextStyle(color: Colors.white),
+          ),
+          content: SizedBox(
+            width: 300,
+            child: TextFormField(
+              initialValue: inputValue,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              style: const TextStyle(color: Colors.white),
+              onChanged: (value) => inputValue = value,
+              decoration: const InputDecoration(
+                labelText: 'Preparation seconds',
+                labelStyle: TextStyle(color: Colors.white70),
+              ),
             ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('CANCEL'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final value = int.tryParse(inputValue.trim());
+                if (value != null && value >= 0 && value <= 600) {
+                  Navigator.pop(dialogContext, value);
+                }
+              },
+              child: const Text('SAVE'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('CANCEL'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final value = int.tryParse(inputValue.trim());
-
-              if (value != null && value >= 0 && value <= 600) {
-                Navigator.pop(dialogContext, value);
-              }
-            },
-            child: const Text('SAVE'),
-          ),
-        ],
       ),
     );
 
     if (!mounted) return;
-
     if (result != null) {
       setState(() => preparation = result);
     }
   }
 
-  // ====================================================
   // 10 - CONTROL BUTTONS
   // ====================================================
 
