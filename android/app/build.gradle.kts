@@ -8,7 +8,7 @@ plugins {
 android {
     namespace = "com.example.new_zone_timer"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = "28.2.13676358"
+    ndkVersion = "27.3.13750724"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
