@@ -253,7 +253,7 @@ class _ClockScreenState extends State<ClockScreen> {
   Future<void> _playCountdownBeep() async {
     final pool = _countdownPool;
     if (!_audioReady || pool == null) return;
-  
+
     try {
       final stop = await pool.start(volume: 1.0);
       await Future.delayed(const Duration(milliseconds: 250));
@@ -778,127 +778,298 @@ class _ClockScreenState extends State<ClockScreen> {
         )
         .toList();
 
+    const cyan = Color(0xFF35E8FF);
+
     await showDialog(
       context: context,
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, refreshDialog) {
             return AlertDialog(
-              backgroundColor: const Color(0xFF172033),
-              title: const Text(
-                'PRESETS',
-                style: TextStyle(color: Colors.white),
+              backgroundColor: const Color(0xFF101B2D),
+              titlePadding: const EdgeInsets.fromLTRB(28, 24, 28, 12),
+              title: Row(
+                children: [
+                  Container(
+                    width: 5,
+                    height: 38,
+                    decoration: const BoxDecoration(
+                      color: cyan,
+                      boxShadow: [
+                        BoxShadow(color: cyan, blurRadius: 12, spreadRadius: 2),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  const Text(
+                    'PRESETS',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontFamily: 'monospace',
+                      fontSize: 30,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 5,
+                      shadows: [Shadow(color: cyan, blurRadius: 16)],
+                    ),
+                  ),
+                ],
               ),
               content: SizedBox(
-                width: 520,
-                height: 350,
+                width: 650,
+                height: 390,
                 child: Column(
                   children: [
                     Expanded(
                       child: workingList.isEmpty
                           ? const Center(
                               child: Text(
-                                'No presets yet',
-                                style: TextStyle(color: Colors.white),
+                                'NO PRESETS AVAILABLE',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 18,
+                                  letterSpacing: 2,
+                                ),
                               ),
                             )
-                          : ListView.builder(
-                              itemCount: workingList.length,
-                              itemBuilder: (context, index) {
-                                final p = workingList[index];
+                          : FocusTraversalGroup(
+                              policy: ReadingOrderTraversalPolicy(),
+                              child: ListView.builder(
+                                itemCount: workingList.length,
+                                itemBuilder: (context, index) {
+                                  final p = workingList[index];
+                                  final isSelected = p.id == selectedId;
 
-                                return ListTile(
-                                  autofocus: index == 0,
-                                  selected:
-                                      p.id ==
-                                      (selectedId ?? workingList.first.id),
-                                  selectedColor: Colors.white,
-                                  selectedTileColor: const Color(0xFF087FC7),
-                                  focusColor: const Color(0xFF35BFFF)
-                                      .withOpacity(0.35),
-                                  hoverColor: const Color(0xFF35BFFF)
-                                      .withOpacity(0.20),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    side: BorderSide(
-                                      color:
-                                          p.id ==
-                                              (selectedId ??
-                                                  workingList.first.id)
-                                          ? const Color(0xFF35E8FF)
-                                          : Colors.transparent,
-                                      width: 2,
-                                    ),
-                                  ),
-                                  title: Text(
-                                    p.name,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    'WORK ${_format(p.work)}  |  '
-                                    'REST ${_format(p.rest)}  |  '
-                                    '${p.rounds} ROUNDS',
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                    ),
-                                  ),
-                                  onTap: () async {
-                                    presets = workingList;
-                                    await _savePresets();
+                                  return SizedBox(
+                                    height: 78,
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(bottom: 6),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: TextButton(
+                                              autofocus: index == 0,
+                                              onPressed: () async {
+                                                presets = workingList;
+                                                await _savePresets();
 
-                                    if (mounted) _selectPreset(p);
+                                                if (mounted) {
+                                                  _selectPreset(p);
+                                                }
 
-                                    if (dialogContext.mounted) {
-                                      Navigator.pop(dialogContext);
-                                    }
-                                  },
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        autofocus: false,
-                                        icon: const Icon(
-                                          Icons.edit,
-                                          color: Colors.white,
-                                        ),
-                                        onPressed: () async {
-                                          final edited =
-                                              await _editPresetDialog(
-                                                existing: p,
-                                              );
+                                                if (dialogContext.mounted) {
+                                                  Navigator.pop(dialogContext);
+                                                }
+                                              },
+                                              style: ButtonStyle(
+                                                alignment: Alignment.centerLeft,
+                                                padding:
+                                                    const WidgetStatePropertyAll(
+                                                      EdgeInsets.symmetric(
+                                                        horizontal: 18,
+                                                        vertical: 10,
+                                                      ),
+                                                    ),
+                                                backgroundColor:
+                                                    WidgetStateProperty.resolveWith<
+                                                      Color?
+                                                    >((states) {
+                                                      if (isSelected) {
+                                                        return const Color(
+                                                          0xFF075B91,
+                                                        );
+                                                      }
+                                                      if (states.contains(
+                                                        WidgetState.focused,
+                                                      )) {
+                                                        return const Color(
+                                                          0xFF173B59,
+                                                        );
+                                                      }
+                                                      return const Color(
+                                                        0xFF17283E,
+                                                      );
+                                                    }),
+                                                side:
+                                                    WidgetStateProperty.resolveWith<
+                                                      BorderSide?
+                                                    >((states) {
+                                                      if (states.contains(
+                                                            WidgetState.focused,
+                                                          ) ||
+                                                          isSelected) {
+                                                        return const BorderSide(
+                                                          color: cyan,
+                                                          width: 2,
+                                                        );
+                                                      }
+                                                      return BorderSide.none;
+                                                    }),
+                                                shape:
+                                                    const WidgetStatePropertyAll(
+                                                      RoundedRectangleBorder(
+                                                        borderRadius:
+                                                            BorderRadius.all(
+                                                              Radius.circular(
+                                                                5,
+                                                              ),
+                                                            ),
+                                                      ),
+                                                    ),
+                                              ),
+                                              child: Column(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    p.name.toUpperCase(),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 18,
+                                                      fontWeight:
+                                                          FontWeight.w900,
+                                                      letterSpacing: 1.5,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    'WORK ${_format(p.work)}'
+                                                    '  |  REST ${_format(p.rest)}'
+                                                    '  |  ${p.rounds} ROUNDS',
+                                                    style: const TextStyle(
+                                                      color: Colors.white70,
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      letterSpacing: 0.8,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          IconButton(
+                                            tooltip: 'EDIT ${p.name}',
+                                            focusColor: cyan.withOpacity(0.25),
+                                            style: ButtonStyle(
+                                              backgroundColor:
+                                                  WidgetStateProperty.resolveWith<
+                                                    Color?
+                                                  >(
+                                                    (states) =>
+                                                        states.contains(
+                                                          WidgetState.focused,
+                                                        )
+                                                        ? cyan.withOpacity(0.22)
+                                                        : const Color(
+                                                            0xFF17283E,
+                                                          ),
+                                                  ),
+                                              side:
+                                                  WidgetStateProperty.resolveWith<
+                                                    BorderSide?
+                                                  >(
+                                                    (states) =>
+                                                        states.contains(
+                                                          WidgetState.focused,
+                                                        )
+                                                        ? const BorderSide(
+                                                            color: cyan,
+                                                            width: 2,
+                                                          )
+                                                        : BorderSide.none,
+                                                  ),
+                                            ),
+                                            icon: const Icon(
+                                              Icons.edit,
+                                              color: Colors.white,
+                                              size: 25,
+                                            ),
+                                            onPressed: () async {
+                                              final edited =
+                                                  await _editPresetDialog(
+                                                    existing: p,
+                                                  );
 
-                                          if (edited != null) {
-                                            refreshDialog(() {
-                                              workingList[index] = edited;
-                                            });
-                                          }
-                                        },
+                                              if (edited != null) {
+                                                refreshDialog(() {
+                                                  workingList[index] = edited;
+                                                });
+                                              }
+                                            },
+                                          ),
+                                          IconButton(
+                                            tooltip: 'DELETE ${p.name}',
+                                            focusColor: Colors.red.withOpacity(
+                                              0.25,
+                                            ),
+                                            style: ButtonStyle(
+                                              backgroundColor:
+                                                  WidgetStateProperty.resolveWith<
+                                                    Color?
+                                                  >(
+                                                    (states) =>
+                                                        states.contains(
+                                                          WidgetState.focused,
+                                                        )
+                                                        ? Colors.red
+                                                              .withOpacity(0.25)
+                                                        : const Color(
+                                                            0xFF17283E,
+                                                          ),
+                                                  ),
+                                              side:
+                                                  WidgetStateProperty.resolveWith<
+                                                    BorderSide?
+                                                  >(
+                                                    (states) =>
+                                                        states.contains(
+                                                          WidgetState.focused,
+                                                        )
+                                                        ? const BorderSide(
+                                                            color: Colors.red,
+                                                            width: 2,
+                                                          )
+                                                        : BorderSide.none,
+                                                  ),
+                                            ),
+                                            icon: const Icon(
+                                              Icons.delete_outline,
+                                              color: Colors.redAccent,
+                                              size: 25,
+                                            ),
+                                            onPressed: () {
+                                              refreshDialog(() {
+                                                workingList.removeAt(index);
+                                              });
+                                            },
+                                          ),
+                                        ],
                                       ),
-                                      IconButton(
-                                        autofocus: false,
-                                        icon: const Icon(
-                                          Icons.delete,
-                                          color: Colors.red,
-                                        ),
-                                        onPressed: () {
-                                          refreshDialog(() {
-                                            workingList.removeAt(index);
-                                          });
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,
+                      height: 48,
                       child: ElevatedButton.icon(
+                        autofocus: workingList.isEmpty,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF087FC7),
+                          foregroundColor: Colors.white,
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.zero,
+                          ),
+                        ),
                         onPressed: () async {
                           final newPreset = await _editPresetDialog();
 
@@ -909,7 +1080,13 @@ class _ClockScreenState extends State<ClockScreen> {
                           }
                         },
                         icon: const Icon(Icons.add),
-                        label: const Text('ADD PRESET'),
+                        label: const Text(
+                          'ADD PRESET',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 2,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -948,7 +1125,6 @@ class _ClockScreenState extends State<ClockScreen> {
     if (mounted) setState(() {});
   }
 
-  // ====================================================
   // 09 - TIMER SETTINGS
   // ====================================================
 
@@ -1252,20 +1428,6 @@ class _ClockScreenState extends State<ClockScreen> {
                         ),
                       ),
 
-                      // ROUND COUNTER
-                      if (phase != 'idle' && phase != 'finished') ...[
-                        SizedBox(height: h * 0.008),
-                        Text(
-                          'ROUND $currentRound / ${selectedPreset?.rounds ?? 0}',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: h * 0.05,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 2,
-                          ),
-                        ),
-                      ],
-
                       // PRESET INFO
                       if (phase == 'idle' &&
                           hasChosenPreset &&
@@ -1283,6 +1445,136 @@ class _ClockScreenState extends State<ClockScreen> {
                     ],
                   ),
                 ),
+
+                // TITANIUM ROUND HUD
+                if (phase != 'idle' && phase != 'finished')
+                  Positioned(
+                    right: w * 0.025,
+                    bottom: h * 0.12,
+                    child: Container(
+                      width: h * 0.19,
+                      height: h * 0.16,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: h * 0.018,
+                        vertical: h * 0.012,
+                      ),
+                      decoration: ShapeDecoration(
+                        shape: BeveledRectangleBorder(
+                          borderRadius: BorderRadius.circular(3),
+                          side: BorderSide(
+                            color: const Color(0xFF35CFFF).withOpacity(0.9),
+                            width: 1.8,
+                          ),
+                        ),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFF26394D),
+                            Color(0xFF0A1422),
+                            Color(0xFF050A12),
+                          ],
+                        ),
+                        shadows: [
+                          BoxShadow(
+                            color: const Color(0xFF00BFFF).withOpacity(0.48),
+                            blurRadius: 32,
+                            spreadRadius: 3,
+                          ),
+                          BoxShadow(
+                            color: const Color(0xFF087FC7).withOpacity(0.30),
+                            blurRadius: 55,
+                            spreadRadius: 7,
+                          ),
+                          const BoxShadow(
+                            color: Colors.black,
+                            blurRadius: 18,
+                            offset: Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'ROUND',
+                                style: TextStyle(
+                                  color: const Color(0xFF72DFFF),
+                                  fontSize: h * 0.019,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 3,
+                                ),
+                              ),
+                              Container(
+                                width: h * 0.012,
+                                height: h * 0.012,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF35DFFF),
+                                  shape: BoxShape.rectangle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Color(0xFF00BFFF),
+                                      blurRadius: 10,
+                                      spreadRadius: 2,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              currentRound.toString().padLeft(2, '0'),
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: h * 0.075,
+                                fontWeight: FontWeight.w900,
+                                height: 0.95,
+                                letterSpacing: 2,
+                                shadows: [
+                                  Shadow(
+                                    color: const Color(0xFF35CFFF)
+                                        .withOpacity(0.85),
+                                    blurRadius: 24,
+                                  ),
+                                  const Shadow(
+                                    color: Color(0xFF35BFFF),
+                                    blurRadius: 8,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Container(
+                            height: 2,
+                            width: double.infinity,
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  Colors.transparent,
+                                  Color(0xFF35CFFF),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
+                          Text(
+                            'OF ${(selectedPreset?.rounds ?? 0).toString().padLeft(2, '0')}',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: h * 0.019,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
 
                 // BUTTONS
                 Positioned(
