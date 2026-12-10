@@ -277,12 +277,40 @@ class _ClockScreenState extends State<ClockScreen> {
     return File('${directory.path}/new_zone_presets.json');
   }
 
+  Future<File> _settingsFile() async {
+    final directory = await getApplicationDocumentsDirectory();
+    return File('${directory.path}/new_zone_settings.json');
+  }
+
+  Future<void> _loadSettings() async {
+    try {
+      final file = await _settingsFile();
+      if (!await file.exists()) return;
+
+      final data = jsonDecode(await file.readAsString());
+      final value = data['preparation'];
+
+      if (value is int && value >= 0 && value <= 600 && mounted) {
+        setState(() => preparation = value);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveSettings() async {
+    final file = await _settingsFile();
+    await file.writeAsString(
+      jsonEncode({'preparation': preparation}),
+      flush: true,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
 
     _audioInitFuture = _initializeAudio();
     _loadPresets();
+    _loadSettings();
 
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
@@ -521,9 +549,12 @@ class _ClockScreenState extends State<ClockScreen> {
   void _reset() {
     setState(() {
       phase = 'idle';
-      secondsLeft = selectedPreset?.work ?? 0;
+      previousPhase = 'idle';
+      selectedId = null;
+      hasChosenPreset = false;
+      secondsLeft = 0;
       currentRound = 0;
-      phaseDuration = selectedPreset?.work ?? 0;
+      phaseDuration = 0;
     });
   }
 
@@ -1285,6 +1316,7 @@ class _ClockScreenState extends State<ClockScreen> {
     if (!mounted) return;
     if (result != null) {
       setState(() => preparation = result);
+      await _saveSettings();
     }
   }
 
@@ -1415,7 +1447,7 @@ class _ClockScreenState extends State<ClockScreen> {
                     children: [
                       // TITANIUM PHASE HUD
                       SizedBox(
-                        width: h * 1.35,
+                        width: w * 0.48,
                         height: h * 0.15,
                         child: Center(
                           child: AnimatedSwitcher(
