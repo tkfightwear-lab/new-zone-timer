@@ -235,7 +235,6 @@ class _ClockScreenState extends State<ClockScreen> {
         source: AssetSource('countdown_beep.wav'),
         maxPlayers: 2,
         minPlayers: 1,
-        playerMode: PlayerMode.lowLatency,
       );
 
       _audioReady = true;
@@ -255,9 +254,7 @@ class _ClockScreenState extends State<ClockScreen> {
     if (!_audioReady || pool == null) return;
 
     try {
-      final stop = await pool.start(volume: 1.0);
-      await Future.delayed(const Duration(milliseconds: 250));
-      await stop();
+      await pool.start(volume: 1.0);
     } catch (e) {
       debugPrint('Countdown beep error: $e');
     }
